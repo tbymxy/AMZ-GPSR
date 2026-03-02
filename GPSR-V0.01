@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amazon GPSR 标签批量生成工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        .amazon-orange { background-color: #febd69; }
+        .amazon-blue { background-color: #232f3e; }
+        .btn-hover:hover { filter: brightness(90%); transition: 0.2s; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+
+    <nav class="amazon-blue text-white p-4 shadow-md">
+        <div class="max-w-4-xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-tight">GPSR 图片生成器</h1>
+            <span class="text-xs opacity-70">符合欧盟通用产品安全法规 (GPSR)</span>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto mt-10 p-6 bg-white rounded-xl shadow-lg">
+        <div class="mb-6 text-center">
+            <p class="text-gray-600">请输入 ASIN，每行一个，系统将自动生成对应的 GPSR 标签压缩包。</p>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">ASIN 列表</label>
+                <textarea id="asinInput" rows="8" 
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-transparent outline-none transition-all"
+                    placeholder="例如：&#10;B08XXXXXX1&#10;B08XXXXXX2"></textarea>
+            </div>
+
+            <div class="flex gap-4">
+                <button onclick="generateZip()" id="generateBtn"
+                    class="flex-1 amazon-orange text-gray-900 font-bold py-3 rounded-lg shadow-sm btn-hover flex justify-center items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    立即生成 ZIP
+                </button>
+                <button onclick="clearInput()" class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+                    重置
+                </button>
+            </div>
+        </div>
+
+        <div id="status" class="mt-4 hidden text-center">
+            <div class="inline-flex items-center text-sm text-blue-600">
+                <svg class="animate-spin -ml-1 mr-3 h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                正在处理中，请稍候...
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-10 text-center text-gray-400 text-sm">
+        &copy; 2024 Amazon GPSR 助手 - 本地生成，安全无缓存
+    </footer>
+
+    <script>
+        // 核心配置：你的 GPSR 图片模板 URL
+        const GPSR_IMAGE_URL = 'https://i.ibb.co/qLpX76sK/GPSR.jpg';
+
+        async function generateZip() {
+            const input = document.getElementById('asinInput').value.trim();
+            const btn = document.getElementById('generateBtn');
+            const status = document.getElementById('status');
+
+            if (!input) {
+                alert('请输入至少一个 ASIN');
+                return;
+            }
+
+            const asins = input.split(/\n+/).map(s => s.trim()).filter(s => s.length > 0);
+            
+            // UI 状态切换
+            btn.disabled = true;
+            status.classList.remove('hidden');
+
+            try {
+                const zip = new JSZip();
+                
+                // 为了避免跨域问题并获取图片数据，我们使用 Image 绘制
+                const imgData = await fetchImageAsBlob(GPSR_IMAGE_URL);
+
+                asins.forEach(asin => {
+                    // 图片命名规则：ASIN.PS01.jpg
+                    const fileName = `${asin}.PS01.jpg`;
+                    zip.file(fileName, imgData);
+                });
+
+                const content = await zip.generateAsync({type: "blob"});
+                saveAs(content, `Amazon_GPSR_Images_${new Date().getTime()}.zip`);
+                
+            } catch (error) {
+                console.error(error);
+                alert('生成失败，请检查网络连接或稍后重试。');
+            } finally {
+                btn.disabled = false;
+                status.classList.add('hidden');
+            }
+        }
+
+        // 辅助函数：将图片转为 Blob，解决批量重命名问题
+        async function fetchImageAsBlob(url) {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('无法加载图片模板');
+            return await response.blob();
+        }
+
+        function clearInput() {
+            document.getElementById('asinInput').value = '';
+        }
+    </script>
+</body>
+</html>
